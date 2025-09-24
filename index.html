@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Orthographic Technical Drawing Sketchpad</title>
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --panel: #ffffff;
+      --text: #2d3748;
+      --muted: #718096;
+      --accent: #3182ce;
+      --grid: #e2e8f0;
+      --grid-bold: #cbd5e0;
+      --border: #e2e8f0;
+      --shadow: 0 4px 12px rgba(0,0,0,0.1);
+      --radius: 8px;
+    }
+    
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      overflow: hidden;
+    }
+    
+    .app {
+      position: fixed; 
+      inset: 12px; 
+      display: grid; 
+      grid-template: auto auto 1fr / auto 1fr;
+      gap: 12px;
+      grid-template-areas: 
+        "toolbar toolbar"
+        "sidebar main"
+        "sidebar main";
+    }
+    
+    .toolbar {
+      grid-area: toolbar;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      box-shadow: var(--shadow);
+      flex-wrap: wrap;
+    }
+    
+    .sidebar {
+      grid-area: sidebar;
+      width: 240px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    
+    .stage {
+      grid-area: main;
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      box-shadow: var(--shadow);
+    }
+    
+    .group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      margin: 2px;
+    }
+    
+    .sidebar .group {
+      margin: 8px 12px;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 12px;
+    }
+    
+    .group h3 {
+      margin: 0 0 8px 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    
+    .btn:hover {
+      background: var(--bg);
+      border-color: var(--accent);
+    }
+    
+    .btn.active {
+      background: var(--accent);
+      color: white;
+      border-color: var(--accent);
+    }
+    
+    .btn.icon {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      font-weight: 600;
+      padding: 0;
+      font-size: 10px;
+    }
+    
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    
+    .hint {
+      position: absolute;
+      left: 12px;
+      bottom: 10px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      pointer-events: none;
+      font-size: 11px;
+    }
+    
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .control-row label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      min-width: 50px;
+    }
+    
+    input[type="range"] {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--border);
+      outline: none;
+      -webkit-appearance: none;
+    }
+    
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+    }
+    
+    input[type="number"], input[type="text"] {
+      width: 60px;
+      padding: 4px 6px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 11px;
+    }
+    
+    input[type="color"] {
+      width: 32px;
+      height: 24px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    
+    select {
+      padding: 4px 6px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    
+    .spacer { flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="toolbar">
+      <div class="group">
+        <div class="tool-grid">
+          <button class="btn icon" data-tool="select" title="Select">SEL</button>
+          <button class="btn icon" data-tool="pen" title="Pen">PEN</button>
+          <button class="btn icon" data-tool="line" title="Line">LIN</button>
+          <button class="btn icon" data-tool="rect" title="Rectangle">REC</button>
+          <button class="btn icon" data-tool="circle" title="Circle">CIR</button>
+          <button class="btn icon" data-tool="arc" title="Arc">ARC</button>
+          <button class="btn icon" data-tool="poly" title="Polygon">POL</button>
+          <button class="btn icon" data-tool="dimension" title="Dimension">DIM</button>
+          <button class="btn icon" data-tool="hatch" title="Hatch">HAT</button>
+        </div>
+      </div>
+      
+      <div class="spacer"></div>
+      
+      <div class="group">
+        <span class="btn" id="undo">Undo</span>
+        <span class="btn" id="redo">Redo</span>
+        <span class="btn" id="clear">Clear</span>
+        <span class="btn" id="export">Export</span>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="group">
+        <h3>Stroke Properties</h3>
+        <div class="controls">
+          <div class="control-row">
+            <label>Color</label>
+            <input type="color" id="strokeColor" value="#2d3748" />
+          </div>
+          <div class="control-row">
+            <label>Width</label>
+            <input type="range" id="strokeWidth" min="0.5" max="5" step="0.1" value="1" />
+            <span id="widthValue">1</span>
+          </div>
+          <div class="control-row">
+            <label>Style</label>
+            <select id="strokeStyle">
+              <option value="solid">Solid</option>
+              <option value="dashed">Dashed</option>
+              <option value="dotted">Dotted</option>
+              <option value="dashdot">Dash-Dot</option>
+              <option value="construction">Construction</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      
+      <div class="group">
+        <h3>Fill & Hatch</h3>
+        <div class="controls">
+          <div class="control-row">
+            <label>Fill</label>
+            <input type="color" id="fillColor" value="#e2e8f0" />
+            <input type="checkbox" id="useFill" />
+          </div>
+          <div class="control-row">
+            <label>Hatch</label>
+            <select id="hatchPattern">
+              <option value="none">None</option>
+              <option value="lines">Lines</option>
+              <option value="cross">Cross Hatch</option>
+              <option value="dots">Dots</option>
+              <option value="diagonal">Diagonal</option>
+            </select>
+          </div>
+          <div class="control-row">
+            <label>Spacing</label>
+            <input type="range" id="hatchSpacing" min="5" max="20" value="8" />
+            <span id="hatchSpacingValue">8</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="group">
+        <h3>Grid Settings</h3>
+        <div class="controls">
+          <div class="control-row">
+            <label>Size</label>
+            <input type="range" id="gridSize" min="5" max="50" value="20" />
+            <span id="gridSizeValue">20</span>
+          </div>
+          <div class="control-row">
+            <label>Major</label>
+            <input type="number" id="majorGrid" value="5" min="2" max="20" />
+          </div>
+          <div class="control-row">
+            <label>Show</label>
+            <input type="checkbox" id="showGrid" checked />
+          </div>
+          <div class="control-row">
+            <label>Snap</label>
+            <input type="checkbox" id="snapToGrid" checked />
+          </div>
+        </div>
+      </div>
+      
+      <div class="group">
+        <h3>View Controls</h3>
+        <div class="controls">
+          <div class="control-row">
+            <label>Zoom</label>
+            <input type="range" id="zoom" min="0.25" max="4" step="0.05" value="1" />
+            <span id="zoomValue">100%</span>
+          </div>
+          <div class="control-row">
+            <button class="btn" id="resetView">Reset View</button>
+            <button class="btn" id="fitToContent">Fit Content</button>
+          </div>
+        </div>
+      </div>
+      
+      <div class="group">
+        <h3>Precision</h3>
+        <div class="controls">
+          <div class="control-row">
+            <label>Units</label>
+            <select id="units">
+              <option value="mm">mm</option>
+              <option value="cm">cm</option>
+              <option value="in">inches</option>
+            </select>
+          </div>
+          <div class="control-row">
+            <label>Precision</label>
+            <input type="number" id="precision" value="2" min="0" max="4" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <canvas id="grid"></canvas>
+      <canvas id="main"></canvas>
+      <canvas id="overlay"></canvas>
+      <div class="hint">
+        Space to pan • Shift constrain • Ctrl+wheel zoom • Esc cancel
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  'use strict';
+
+  function $(selector) { return document.querySelector(selector); }
+  function $$(selector) { return Array.from(document.querySelectorAll(selector)); }
+
+  var state = {
+    tool: 'pen',
+    strokeColor: '#2d3748',
+    strokeWidth: 1,
+    strokeStyle: 'solid',
+    fillColor: '#e2e8f0',
+    useFill: false,
+    hatchPattern: 'none',
+    hatchSpacing: 8,
+    gridSize: 20,
+    majorGrid: 5,
+    showGrid: true,
+    snapToGrid: true,
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    units: 'mm',
+    precision: 2,
+    
+    drawing: false,
+    dragging: false,
+    spaceDown: false,
+    shiftDown: false,
+    ctrlDown: false,
+    
+    startPoint: null,
+    currentPath: [],
+    tempShapes: [],
+    
+    shapes: [],
+    dimensions: [],
+    undoStack: [],
+    redoStack: []
+  };
+
+  var canvasGrid = $('#grid');
+  var canvasMain = $('#main');
+  var canvasOverlay = $('#overlay');
+  var ctxGrid = canvasGrid.getContext('2d');
+  var ctxMain = canvasMain.getContext('2d');
+  var ctxOverlay = canvasOverlay.getContext('2d');
+  var stage = $('.stage');
+
+  var hover = null;
+  var lastMouse = null;
+
+  function getMousePos(e) {
+    var rect = canvasMain.getBoundingClientRect();
+    var x = (e.clientX - rect.left - state.panX) / state.zoom;
+    var y = (e.clientY - rect.top - state.panY) / state.zoom;
+    
+    if (state.snapToGrid && !state.spaceDown) {
+      var gridSize = state.gridSize;
+      x = Math.round(x / gridSize) * gridSize;
+      y = Math.round(y / gridSize) * gridSize;
+    }
+    
+    return { x: x, y: y };
+  }
+
+  function screenToWorld(screenX, screenY) {
+    return {
+      x: (screenX - state.panX) / state.zoom,
+      y: (screenY - state.panY) / state.zoom
+    };
+  }
+
+  function worldToScreen(worldX, worldY) {
+    return {
+      x: worldX * state.zoom + state.panX,
+      y: worldY * state.zoom + state.panY
+    };
+  }
+
+  function distance(p1, p2) {
+    var dx = p1.x - p2.x;
+    var dy = p1.y - p2.y;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  function formatDimension(value) {
+    return value.toFixed(state.precision) + state.units;
+  }
+
+  function setStrokeStyle(ctx, shape) {
+    ctx.strokeStyle = shape ? shape.strokeColor : state.strokeColor;
+    ctx.lineWidth = shape ? shape.strokeWidth : state.strokeWidth;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    
+    var strokeStyle = shape ? shape.strokeStyle : state.strokeStyle;
+    switch (strokeStyle) {
+      case 'solid':
+        ctx.setLineDash([]);
+        break;
+      case 'dashed':
+        ctx.setLineDash([10, 5]);
+        break;
+      case 'dotted':
+        ctx.setLineDash([2, 3]);
+        break;
+      case 'dashdot':
+        ctx.setLineDash([10, 5, 2, 5]);
+        break;
+      case 'construction':
+        ctx.strokeStyle = '#999';
+        ctx.setLineDash([5, 5]);
+        break;
+    }
+  }
+
+  function drawGrid() {
+    var rect = canvasGrid.getBoundingClientRect();
+    var width = rect.width;
+    var height = rect.height;
+    
+    ctxGrid.clearRect(0, 0, width, height);
+    if (!state.showGrid) return;
+
+    ctxGrid.save();
+    ctxGrid.translate(state.panX, state.panY);
+    ctxGrid.scale(state.zoom, state.zoom);
+
+    var gridSize = state.gridSize;
+    var majorInterval = state.majorGrid;
+    
+    var bounds = {
+      left: (-state.panX) / state.zoom - gridSize,
+      top: (-state.panY) / state.zoom - gridSize,
+      right: (width - state.panX) / state.zoom + gridSize,
+      bottom: (height - state.panY) / state.zoom + gridSize
+    };
+
+    var startX = Math.floor(bounds.left / gridSize) * gridSize;
+    var startY = Math.floor(bounds.top / gridSize) * gridSize;
+    var endX = Math.ceil(bounds.right / gridSize) * gridSize;
+    var endY = Math.ceil(bounds.bottom / gridSize) * gridSize;
+
+    ctxGrid.strokeStyle = '#e2e8f0';
+    ctxGrid.lineWidth = 0.5;
+    ctxGrid.beginPath();
+
+    for (var x = startX; x <= endX; x += gridSize) {
+      ctxGrid.moveTo(x, bounds.top);
+      ctxGrid.lineTo(x, bounds.bottom);
+    }
+    for (var y = startY; y <= endY; y += gridSize) {
+      ctxGrid.moveTo(bounds.left, y);
+      ctxGrid.lineTo(bounds.right, y);
+    }
+    ctxGrid.stroke();
+
+    ctxGrid.strokeStyle = '#cbd5e0';
+    ctxGrid.lineWidth = 1;
+    ctxGrid.beginPath();
+
+    for (var x = startX; x <= endX; x += gridSize) {
+      if (Math.round(x / gridSize) % majorInterval === 0) {
+        ctxGrid.moveTo(x, bounds.top);
+        ctxGrid.lineTo(x, bounds.bottom);
+      }
+    }
+    for (var y = startY; y <= endY; y += gridSize) {
+      if (Math.round(y / gridSize) % majorInterval === 0) {
+        ctxGrid.moveTo(bounds.left, y);
+        ctxGrid.lineTo(bounds.right, y);
+      }
+    }
+    ctxGrid.stroke();
+
+    ctxGrid.strokeStyle = '#3182ce';
+    ctxGrid.lineWidth = 1.5;
+    ctxGrid.beginPath();
+    ctxGrid.moveTo(bounds.left, 0);
+    ctxGrid.lineTo(bounds.right, 0);
+    ctxGrid.moveTo(0, bounds.top);
+    ctxGrid.lineTo(0, bounds.bottom);
+    ctxGrid.stroke();
+
+    ctxGrid.restore();
+  }
+
+  function drawHatch(ctx, shape) {
+    if (!shape.hatchPattern || shape.hatchPattern === 'none') return;
+    
+    ctx.save();
+    ctx.clip();
+    
+    var spacing = shape.hatchSpacing || state.hatchSpacing;
+    var bounds = getShapeBounds(shape);
+    
+    ctx.strokeStyle = shape.strokeColor;
+    ctx.lineWidth = 0.5;
+    ctx.setLineDash([]);
+    
+    switch (shape.hatchPattern) {
+      case 'lines':
+        for (var x = bounds.left; x <= bounds.right; x += spacing) {
+          ctx.beginPath();
+          ctx.moveTo(x, bounds.top);
+          ctx.lineTo(x, bounds.bottom);
+          ctx.stroke();
+        }
+        break;
+        
+      case 'cross':
+        for (var x = bounds.left; x <= bounds.right; x += spacing) {
+          ctx.beginPath();
+          ctx.moveTo(x, bounds.top);
+          ctx.lineTo(x, bounds.bottom);
+          ctx.stroke();
+        }
+        for (var y = bounds.top; y <= bounds.bottom; y += spacing) {
+          ctx.beginPath();
+          ctx.moveTo(bounds.left, y);
+          ctx.lineTo(bounds.right, y);
+          ctx.stroke();
+        }
+        break;
+        
+      case 'diagonal':
+        var diagonal = Math.sqrt(2) * spacing;
+        for (var d = bounds.left - bounds.bottom; d <= bounds.right - bounds.top; d += diagonal) {
+          ctx.beginPath();
+          ctx.moveTo(bounds.left, bounds.left - d);
+          ctx.lineTo(bounds.right, bounds.right - d);
+          ctx.stroke();
+        }
+        break;
+        
+      case 'dots':
+        for (var x = bounds.left; x <= bounds.right; x += spacing) {
+          for (var y = bounds.top; y <= bounds.bottom; y += spacing) {
+            ctx.beginPath();
+            ctx.arc(x, y, 0.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        break;
+    }
+    
+    ctx.restore();
+  }
+
+  function getShapeBounds(shape) {
+    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    
+    for (var i = 0; i < shape.points.length; i++) {
+      var p = shape.points[i];
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    }
+    
+    return { left: minX, top: minY, right: maxX, bottom: maxY };
+  }
+
+  function drawShape(ctx, shape) {
+    ctx.save();
+    setStrokeStyle(ctx, shape);
+
+    ctx.beginPath();
+    
+    switch (shape.type) {
+      case 'path':
+        for (var i = 0; i < shape.points.length; i++) {
+          var p = shape.points[i];
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        break;
+        
+      case 'line':
+        ctx.moveTo(shape.points[0].x, shape.points[0].y);
+        ctx.lineTo(shape.points[1].x, shape.points[1].y);
+        break;
+        
+      case 'rectangle':
+        var rect = {
+          x: Math.min(shape.points[0].x, shape.points[1].x),
+          y: Math.min(shape.points[0].y, shape.points[1].y),
+          w: Math.abs(shape.points[1].x - shape.points[0].x),
+          h: Math.abs(shape.points[1].y - shape.points[0].y)
+        };
+        ctx.rect(rect.x, rect.y, rect.w, rect.h);
+        break;
+        
+      case 'circle':
+        var radius = distance(shape.points[0], shape.points[1]);
+        ctx.arc(shape.points[0].x, shape.points[0].y, radius, 0, Math.PI * 2);
+        break;
+        
+      case 'arc':
+        if (shape.points.length >= 3) {
+          var centerX = shape.points[0].x;
+          var centerY = shape.points[0].y;
+          var arcRadius = distance(shape.points[0], shape.points[1]);
+          var startAngle = Math.atan2(shape.points[1].y - centerY, shape.points[1].x - centerX);
+          var endAngle = Math.atan2(shape.points[2].y - centerY, shape.points[2].x - centerX);
+          ctx.arc(centerX, centerY, arcRadius, startAngle, endAngle);
+        }
+        break;
+        
+      case 'polygon':
+        for (var i = 0; i < shape.points.length; i++) {
+          var p = shape.points[i];
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.closePath();
+        break;
+    }
+
+    if (shape.useFill) {
+      ctx.fillStyle = shape.fillColor;
+      ctx.fill();
+    }
+
+    ctx.stroke();
+    
+    if (shape.hatchPattern && shape.hatchPattern !== 'none') {
+      drawHatch(ctx, shape);
+    }
+    
+    ctx.restore();
+  }
+
+  function drawDimension(ctx, dim) {
+    ctx.save();
+    ctx.strokeStyle = '#666';
+    ctx.fillStyle = '#666';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([]);
+    ctx.font = '12px sans-serif';
+
+    var p1 = dim.points[0];
+    var p2 = dim.points[1];
+    var offset = 20;
+    
+    var angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    var perpAngle = angle + Math.PI / 2;
+    
+    var offsetX = Math.cos(perpAngle) * offset;
+    var offsetY = Math.sin(perpAngle) * offset;
+    
+    var d1 = { x: p1.x + offsetX, y: p1.y + offsetY };
+    var d2 = { x: p2.x + offsetX, y: p2.y + offsetY };
+    
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(d1.x, d1.y);
+    ctx.moveTo(p2.x, p2.y);
+    ctx.lineTo(d2.x, d2.y);
+    ctx.stroke();
+    
+    ctx.beginPath();
+    ctx.moveTo(d1.x, d1.y);
+    ctx.lineTo(d2.x, d2.y);
+    ctx.stroke();
+    
+    var arrowSize = 8;
+    var arrowAngle = Math.PI / 6;
+    
+    var points = [d1, d2];
+    for (var i = 0; i < points.length; i++) {
+      var d = points[i];
+      var dir = i === 0 ? angle : angle + Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(
+        d.x - arrowSize * Math.cos(dir - arrowAngle),
+        d.y - arrowSize * Math.sin(dir - arrowAngle)
+      );
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(
+        d.x - arrowSize * Math.cos(dir + arrowAngle),
+        d.y - arrowSize * Math.sin(dir + arrowAngle)
+      );
+      ctx.stroke();
+    }
+    
+    var midX = (d1.x + d2.x) / 2;
+    var midY = (d1.y + d2.y) / 2;
+    var dist = distance(p1, p2);
+    var text = dim.text || formatDimension(dist);
+    
+    ctx.save();
+    ctx.translate(midX, midY);
+    ctx.rotate(angle);
+    ctx.fillText(text, -ctx.measureText(text).width / 2, -5);
+    ctx.restore();
+    
+    ctx.restore();
+  }
+
+  function drawAll() {
+    var rect = canvasMain.getBoundingClientRect();
+    ctxMain.clearRect(0, 0, rect.width, rect.height);
+    
+    ctxMain.save();
+    ctxMain.translate(state.panX, state.panY);
+    ctxMain.scale(state.zoom, state.zoom);
+    
+    for (var i = 0; i < state.shapes.length; i++) {
+      drawShape(ctxMain, state.shapes[i]);
+    }
+    
+    for (var i = 0; i < state.dimensions.length; i++) {
+      drawDimension(ctxMain, state.dimensions[i]);
+    }
+    
+    ctxMain.restore();
+    
+    drawGrid();
+    drawOverlay();
+  }
+
+  function drawOverlay() {
+    var rect = canvasOverlay.getBoundingClientRect();
+    ctxOverlay.clearRect(0, 0, rect.width, rect.height);
+    
+    if (!hover) return;
+    
+    ctxOverlay.save();
+    ctxOverlay.translate(state.panX, state.panY);
+    ctxOverlay.scale(state.zoom, state.zoom);
+    
+    ctxOverlay.strokeStyle = state.strokeColor;
+    ctxOverlay.lineWidth = state.strokeWidth;
+    ctxOverlay.setLineDash([5, 5]);
+    
+    if (state.startPoint && hover) {
+      ctxOverlay.beginPath();
+      
+      switch (state.tool) {
+        case 'line':
+          ctxOverlay.moveTo(state.startPoint.x, state.startPoint.y);
+          ctxOverlay.lineTo(hover.x, hover.y);
+          break;
+          
+        case 'rectangle':
+          var w = hover.x - state.startPoint.x;
+          var h = hover.y - state.startPoint.y;
+          ctxOverlay.rect(state.startPoint.x, state.startPoint.y, w, h);
+          break;
+          
+        case 'circle':
+          var radius = distance(state.startPoint, hover);
+          ctxOverlay.arc(state.startPoint.x, state.startPoint.y, radius, 0, Math.PI * 2);
+          break;
+      }
+      
+      ctxOverlay.stroke();
+    }
+    
+    if (state.tool === 'poly' && state.currentPath.length > 0) {
+      ctxOverlay.beginPath();
+      for (var i = 0; i < state.currentPath.length; i++) {
+        var p = state.currentPath[i];
+        if (i === 0) ctxOverlay.moveTo(p.x, p.y);
+        else ctxOverlay.lineTo(p.x, p.y);
+      }
+      if (hover) ctxOverlay.lineTo(hover.x, hover.y);
+      ctxOverlay.stroke();
+      
+      if (state.currentPath.length > 2) {
+        var start = state.currentPath[0];
+        ctxOverlay.fillStyle = state.strokeColor;
+        ctxOverlay.setLineDash([]);
+        ctxOverlay.beginPath();
+        ctxOverlay.arc(start.x, start.y, 4, 0, Math.PI * 2);
+        ctxOverlay.fill();
+      }
+    }
+    
+    ctxOverlay.restore();
+  }
+
+  function resize() {
+    var rect = stage.getBoundingClientRect();
+    var canvases = [canvasGrid, canvasMain, canvasOverlay];
+    for (var i = 0; i < canvases.length; i++) {
+      var canvas = canvases[i];
+      var dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+      canvas.getContext('2d').scale(dpr, dpr);
+    }
+    drawAll();
+  }
+
+  function pushHistory() {
+    state.undoStack.push({
+      shapes: JSON.parse(JSON.stringify(state.shapes)),
+      dimensions: JSON.parse(JSON.stringify(state.dimensions))
+    });
+    if (state.undoStack.length > 50) state.undoStack.shift();
+    state.redoStack = [];
+  }
+
+  function undo() {
+    if (state.undoStack.length === 0) return;
+    var current = {
+      shapes: JSON.parse(JSON.stringify(state.shapes)),
+      dimensions: JSON.parse(JSON.stringify(state.dimensions))
+    };
+    state.redoStack.push(current);
+    var prev = state.undoStack.pop();
+    state.shapes = prev.shapes;
+    state.dimensions = prev.dimensions;
+    drawAll();
+  }
+
+  function redo() {
+    if (state.redoStack.length === 0) return;
+    var current = {
+      shapes: JSON.parse(JSON.stringify(state.shapes)),
+      dimensions: JSON.parse(JSON.stringify(state.dimensions))
+    };
+    state.undoStack.push(current);
+    var next = state.redoStack.pop();
+    state.shapes = next.shapes;
+    state.dimensions = next.dimensions;
+    drawAll();
+  }
+
+  canvasMain.addEventListener('mousedown', function(e) {
+    if (e.button === 1 || state.spaceDown) {
+      state.dragging = true;
+      lastMouse = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    
+    if (e.button !== 0) return;
+    
+    var pos = getMousePos(e);
+    
+    switch (state.tool) {
+      case 'pen':
+        pushHistory();
+        state.drawing = true;
+        state.currentPath = [pos];
+        break;
+        
+      case 'line':
+      case 'rectangle':
+      case 'circle':
+        if (!state.startPoint) {
+          state.startPoint = pos;
+        } else {
+          pushHistory();
+          var shape = {
+            type: state.tool,
+            points: [state.startPoint, pos],
+            strokeColor: state.strokeColor,
+            strokeWidth: state.strokeWidth,
+            strokeStyle: state.strokeStyle,
+            fillColor: state.fillColor,
+            useFill: state.useFill,
+            hatchPattern: state.hatchPattern,
+            hatchSpacing: state.hatchSpacing
+          };
+          state.shapes.push(shape);
+          state.startPoint = null;
+          drawAll();
+        }
+        break;
+        
+      case 'arc':
+        if (!state.startPoint) {
+          state.startPoint = pos;
+        } else if (state.currentPath.length === 0) {
+          state.currentPath = [pos];
+        } else {
+          pushHistory();
+          var shape = {
+            type: 'arc',
+            points: [state.startPoint, state.currentPath[0], pos],
+            strokeColor: state.strokeColor,
+            strokeWidth: state.strokeWidth,
+            strokeStyle: state.strokeStyle
+          };
+          state.shapes.push(shape);
+          state.startPoint = null;
+          state.currentPath = [];
+          drawAll();
+        }
+        break;
+        
+      case 'poly':
+        if (state.currentPath.length === 0) {
+          state.currentPath = [pos];
+        } else {
+          var start = state.currentPath[0];
+          if (state.currentPath.length > 2 && distance(pos, start) < 10 / state.zoom) {
+            pushHistory();
+            var shape = {
+              type: 'polygon',
+              points: state.currentPath.slice(),
+              strokeColor: state.strokeColor,
+              strokeWidth: state.strokeWidth,
+              strokeStyle: state.strokeStyle,
+              fillColor: state.fillColor,
+              useFill: state.useFill,
+              hatchPattern: state.hatchPattern,
+              hatchSpacing: state.hatchSpacing
+            };
+            state.shapes.push(shape);
+            state.currentPath = [];
+            drawAll();
+          } else {
+            state.currentPath.push(pos);
+          }
+        }
+        break;
+        
+      case 'dimension':
+        if (!state.startPoint) {
+          state.startPoint = pos;
+        } else {
+          pushHistory();
+          var dim = {
+            points: [state.startPoint, pos],
+            text: null
+          };
+          state.dimensions.push(dim);
+          state.startPoint = null;
+          drawAll();
+        }
+        break;
+    }
+  });
+
+  canvasMain.addEventListener('mousemove', function(e) {
+    if (state.dragging) {
+      var dx = e.clientX - lastMouse.x;
+      var dy = e.clientY - lastMouse.y;
+      state.panX += dx;
+      state.panY += dy;
+      lastMouse = { x: e.clientX, y: e.clientY };
+      drawAll();
+      return;
+    }
+    
+    hover = getMousePos(e);
+    
+    if (state.drawing && state.tool === 'pen') {
+      state.currentPath.push(hover);
+      var shape = {
+        type: 'path',
+        points: state.currentPath.slice(),
+        strokeColor: state.strokeColor,
+        strokeWidth: state.strokeWidth,
+        strokeStyle: state.strokeStyle
+      };
+      if (state.shapes.length > 0) {
+        state.shapes[state.shapes.length - 1] = shape;
+      } else {
+        state.shapes.push(shape);
+      }
+      drawAll();
+    } else {
+      drawOverlay();
+    }
+  });
+
+  canvasMain.addEventListener('mouseup', function() {
+    state.dragging = false;
+    if (state.drawing && state.tool === 'pen') {
+      state.drawing = false;
+    }
+  });
+
+  window.addEventListener('keydown', function(e) {
+    if (e.key === ' ') {
+      state.spaceDown = true;
+      e.preventDefault();
+    }
+    if (e.key === 'Shift') state.shiftDown = true;
+    if (e.key === 'Control' || e.key === 'Meta') state.ctrlDown = true;
+    
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+    }
+    
+    if (e.key === 'Escape') {
+      state.startPoint = null;
+      state.currentPath = [];
+      drawAll();
+    }
+    
+    if (e.key === 'Enter' && state.tool === 'poly' && state.currentPath.length > 2) {
+      pushHistory();
+      var shape = {
+        type: 'polygon',
+        points: state.currentPath.slice(),
+        strokeColor: state.strokeColor,
+        strokeWidth: state.strokeWidth,
+        strokeStyle: state.strokeStyle,
+        fillColor: state.fillColor,
+        useFill: state.useFill,
+        hatchPattern: state.hatchPattern,
+        hatchSpacing: state.hatchSpacing
+      };
+      state.shapes.push(shape);
+      state.currentPath = [];
+      drawAll();
+    }
+  });
+
+  window.addEventListener('keyup', function(e) {
+    if (e.key === ' ') state.spaceDown = false;
+    if (e.key === 'Shift') state.shiftDown = false;
+    if (e.key === 'Control' || e.key === 'Meta') state.ctrlDown = false;
+  });
+
+  canvasMain.addEventListener('wheel', function(e) {
+    if (!state.ctrlDown) return;
+    e.preventDefault();
+    
+    var rect = canvasMain.getBoundingClientRect();
+    var mouseX = e.clientX - rect.left;
+    var mouseY = e.clientY - rect.top;
+    
+    var worldBefore = screenToWorld(mouseX, mouseY);
+    
+    var factor = Math.exp(-e.deltaY * 0.001);
+    state.zoom = Math.max(0.1, Math.min(10, state.zoom * factor));
+    $('#zoom').value = state.zoom;
+    $('#zoomValue').textContent = Math.round(state.zoom * 100) + '%';
+    
+    var worldAfter = screenToWorld(mouseX, mouseY);
+    state.panX += (worldAfter.x - worldBefore.x) * state.zoom;
+    state.panY += (worldAfter.y - worldBefore.y) * state.zoom;
+    
+    drawAll();
+  });
+
+  function updateUI() {
+    $$('[data-tool]').forEach(function(btn) {
+      btn.classList.toggle('active', btn.dataset.tool === state.tool);
+    });
+    
+    $('#strokeColor').value = state.strokeColor;
+    $('#strokeWidth').value = state.strokeWidth;
+    $('#widthValue').textContent = state.strokeWidth;
+    $('#strokeStyle').value = state.strokeStyle;
+    $('#fillColor').value = state.fillColor;
+    $('#useFill').checked = state.useFill;
+    $('#hatchPattern').value = state.hatchPattern;
+    $('#hatchSpacing').value = state.hatchSpacing;
+    $('#hatchSpacingValue').textContent = state.hatchSpacing;
+    $('#gridSize').value = state.gridSize;
+    $('#gridSizeValue').textContent = state.gridSize;
+    $('#majorGrid').value = state.majorGrid;
+    $('#showGrid').checked = state.showGrid;
+    $('#snapToGrid').checked = state.snapToGrid;
+    $('#zoom').value = state.zoom;
+    $('#zoomValue').textContent = Math.round(state.zoom * 100) + '%';
+    $('#units').value = state.units;
+    $('#precision').value = state.precision;
+  }
+
+  $$('[data-tool]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      state.tool = btn.dataset.tool;
+      state.startPoint = null;
+      state.currentPath = [];
+      updateUI();
+      drawAll();
+    });
+  });
+
+  $('#strokeColor').addEventListener('input', function(e) { 
+    state.strokeColor = e.target.value; 
+  });
+  
+  $('#strokeWidth').addEventListener('input', function(e) { 
+    state.strokeWidth = parseFloat(e.target.value); 
+    $('#widthValue').textContent = state.strokeWidth;
+  });
+  
+  $('#strokeStyle').addEventListener('change', function(e) { 
+    state.strokeStyle = e.target.value; 
+  });
+  
+  $('#fillColor').addEventListener('input', function(e) { 
+    state.fillColor = e.target.value; 
+  });
+  
+  $('#useFill').addEventListener('change', function(e) { 
+    state.useFill = e.target.checked; 
+  });
+  
+  $('#hatchPattern').addEventListener('change', function(e) { 
+    state.hatchPattern = e.target.value; 
+  });
+  
+  $('#hatchSpacing').addEventListener('input', function(e) { 
+    state.hatchSpacing = parseInt(e.target.value); 
+    $('#hatchSpacingValue').textContent = state.hatchSpacing;
+  });
+  
+  $('#gridSize').addEventListener('input', function(e) { 
+    state.gridSize = parseInt(e.target.value); 
+    $('#gridSizeValue').textContent = state.gridSize;
+    drawAll();
+  });
+  
+  $('#majorGrid').addEventListener('input', function(e) { 
+    state.majorGrid = parseInt(e.target.value); 
+    drawAll();
+  });
+  
+  $('#showGrid').addEventListener('change', function(e) { 
+    state.showGrid = e.target.checked; 
+    drawAll();
+  });
+  
+  $('#snapToGrid').addEventListener('change', function(e) { 
+    state.snapToGrid = e.target.checked; 
+  });
+  
+  $('#zoom').addEventListener('input', function(e) { 
+    state.zoom = parseFloat(e.target.value); 
+    $('#zoomValue').textContent = Math.round(state.zoom * 100) + '%';
+    drawAll();
+  });
+  
+  $('#units').addEventListener('change', function(e) { 
+    state.units = e.target.value; 
+    drawAll();
+  });
+  
+  $('#precision').addEventListener('input', function(e) { 
+    state.precision = parseInt(e.target.value); 
+    drawAll();
+  });
+
+  $('#undo').addEventListener('click', undo);
+  $('#redo').addEventListener('click', redo);
+  
+  $('#clear').addEventListener('click', function() {
+    if (confirm('Clear all drawings?')) {
+      pushHistory();
+      state.shapes = [];
+      state.dimensions = [];
+      drawAll();
+    }
+  });
+
+  $('#resetView').addEventListener('click', function() {
+    state.panX = 0;
+    state.panY = 0;
+    state.zoom = 1;
+    updateUI();
+    drawAll();
+  });
+
+  $('#export').addEventListener('click', function() {
+    var canvas = document.createElement('canvas');
+    var rect = canvasMain.getBoundingClientRect();
+    canvas.width = rect.width * 2;
+    canvas.height = rect.height * 2;
+    var ctx = canvas.getContext('2d');
+    ctx.scale(2, 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, rect.width, rect.height);
+    
+    ctx.drawImage(canvasGrid, 0, 0);
+    ctx.drawImage(canvasMain, 0, 0);
+    
+    var link = document.createElement('a');
+    link.download = 'technical-drawing.png';
+    link.href = canvas.toDataURL();
+    link.click();
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+  updateUI();
+  drawAll();
+
+  var rect = stage.getBoundingClientRect();
+  state.panX = rect.width / 2;
+  state.panY = rect.height / 2;
+  drawAll();
+
+})();
+</script>
+</body>
+</html>
